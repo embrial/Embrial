@@ -52,9 +52,17 @@ Bindings:
 Blocks and Scopes:
     Explain c style scoping, statement blocks, and expression blocks;
 
+,-  Control flow
+|   Expressions
+|       required to introduce optionals
+|       explain that if and match as introduced above can be used in expressions
+|       Ignore functions for now. 
+'-
+
 ,- Functions:
 |  Lambdas:
 '- Methods:
+
 ,- Enums:                                       
 |      Closest in similarity to the basic types
 |  Structs:
@@ -68,21 +76,19 @@ Blocks and Scopes:
 Generics:
     add on to functions, enums, struct, interfaces, and modules
 
-,- Control flow
-|  Expressions
-|      required to introduce optionals
-|      explain that if and match as introduced above can be used in expressions
-|  Optionals
-|      Should be introduced with errors and error handling
-|  Error handling:
-|      required to introduce allocators
+Type modifiers:
+,-
+|   Optionals
+|       Should be introduced with errors and error handling
+|   Error handling:
+|       required to introduce allocators
+|   Allocators:
+|   Lifetimes:
+|   References:
+|   Arrays:
+|   Slices:
 '-
 
-Allocators
-Lifetimes
-References
-
-#Slices
 #Expose
 #Include
 #Entry points
