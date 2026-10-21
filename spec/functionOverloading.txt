@@ -1,0 +1,8 @@
+fn foo(x i32): print("x is an i32");
+fn foo(x u64): print("x is a  u64");
+
+const x i32 = 0;
+const y u64 = 1;
+
+foo(x); # prints "x is an i32"
+foo(y); # prints "x is a  u64"

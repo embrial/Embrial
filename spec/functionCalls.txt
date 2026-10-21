@@ -1,0 +1,7 @@
+fn add(x i32, y i32) i32: ...; # where ... is an expression that computes the sum of x and y
+
+const x i32 = 1;
+const y i32 = 1;
+const z i32 = add(x,y);
+
+println(z); # prints 2

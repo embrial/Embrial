@@ -15,31 +15,31 @@ Table of contents:
     Bindings: .............................................................. 218
     Blocks and Scopes: ..................................................... 254
     Functions: ............................................................. 289
-    Lambas: ................................................................ 317
-    Methods: ............................................................... 323
-    Enums: ................................................................. 324
-    Structs: ............................................................... 325
-    Interfaces: ............................................................ 326
-    Modules: ............................................................... 327
-    Include: ............................................................... 328
-    Generics: .............................................................. 329
-    Control flow: .......................................................... 330
-    Expressions: ........................................................... 331
-    Optionals: ............................................................. 332
-    Error handling: ........................................................ 333
-    Allocators: ............................................................ 334
-    Lifetimes: ............................................................. 335
-    Reference types: ....................................................... 337
-    Owning types: .......................................................... 355
-    Non owning types: ...................................................... 379
-    Mutable references: .................................................... 388
-    Immutable references: .................................................. 399
-    Slices: ................................................................ 410
-    Expose: ................................................................ 411
-    Import: ................................................................ 412
-    Entry points: .......................................................... 413
-    Constraints: ........................................................... 414
-    Command Line Interface: ................................................ 415
+    Lambas: ................................................................ 363
+    Methods: ............................................................... 369
+    Enums: ................................................................. 370
+    Structs: ............................................................... 371
+    Interfaces: ............................................................ 372
+    Modules: ............................................................... 373
+    Include: ............................................................... 374
+    Generics: .............................................................. 375
+    Control flow: .......................................................... 376
+    Expressions: ........................................................... 377
+    Optionals: ............................................................. 378
+    Error handling: ........................................................ 379
+    Allocators: ............................................................ 380
+    Lifetimes: ............................................................. 381
+    Reference types: ....................................................... 383
+    Owning types: .......................................................... 401
+    Non owning types: ...................................................... 425
+    Mutable references: .................................................... 434
+    Immutable references: .................................................. 445
+    Slices: ................................................................ 456
+    Expose: ................................................................ 457
+    Import: ................................................................ 458
+    Entry points: .......................................................... 459
+    Constraints: ........................................................... 460
+    Command Line Interface: ................................................ 461
 
 AI Assistance Disclosure:
     This language specification was written with AI assistance from ChatGPT and
@@ -289,30 +289,76 @@ Blocks and Scopes:
 Functions:
     #keyword fn
     #keyword return
-    #spec/functionSyntax.txt
-    A function defines a named sequence of operations that can be executed by
-    calling it. 'print' and 'println' are examples of functions. 
+    #block spec/functionSyntax.txt
 
-    When a function is called, its operations are executed in a new stack frame.
-    Functions declare a list of parameters that specify the types of argument
-    accepted by the function. At the call site, arguments are evaluated and
-    their values are copied or moved into the corresponding parameters within
-    the function's stack frame.
+    A function defines a named sequence of operations that can be executed by
+    calling it. The function declaration binds a name to a parameter list and a
+    return type, while the function body contains the statements and expressions
+    that are run when the function is invoked.
+
+    A function declaration has the following general form,
+
+    fn name(parameter1 Type1, parameter2 Type2, ...) ReturnType {
+        statement...
+    }
+
+    Each parameter consists of a name and a type, in the same style as a binding
+    declaration, except that the mutability keyword is omitted. Parameters are
+    local mutable bindings that exist for the duration of the function's
+    execution. Their initial values are passed in as arguments to the function
+    by the caller at the call site.
+
+    The function body is a block that may contain statements, declaration,
+    control flow, and nested scopes. When a function is invoked, a new stack
+    frame is created and the arguments are assigned to the parameters (Copy or
+    Move semantics depending on the type). Local bindings inside the function
+    are droped when the function returns.
+
+    A function may complete normally by reaching the end of its body, or it may
+    terminate early by executing a return statement. A return statement exits
+    the current function and, if the function's return type is not void,
+    provides a value to the caller.
+
+    #block spec/returnStatementSyntax.txt
+
+    If the function declares a non-void return type, the returned value must
+    match that type. If the function's return type is `void`, then it must not
+    return a value, rendering the first form, `return expression;` illegal. If
+    the return type is ommited the compiler, may infer the return type from the
+    set of possible returned values.
 
     #block spec/functions.txt
 
-    When the execution of a function ends, a value can be returned using a
-    return statement. The functions signature specifies the type of the value
-    that must be returned by the function. If the functions return type is
-    'void' then the function cannot return a value.
+    For a function whose body consists of a single expression or statement like
+    the one above, an alternative short hand may be used;
 
     #block
 
-    For a function an alternative way to write a block of the form,
-    'fn foo(x i32) i32 {return x;}' is to write
-    'fn foo(x i32) i32: x;'
+    Function declarations participate in the same scoping rules as other
+    bindings. A function name is introduced into the current scope when the
+    declaration is encountered. If a function with the same name and the same
+    signature is declared in the same scope, the compiler emits an error. A
+    function may refer to or call itself recursivly.
 
-    #block
+    Embrial permits function overloading within the same scope. Two functions
+    may share the same name when they differ in arity, or in the types of their
+    parameters. The return type is not used to distinguish overloads. Function
+    selection is performed at compile time using the argument types supplied at
+    the call site. If no overload matches, or if multiple overloads match
+    equally well, the compiler emits an error.
+
+    #block spec/functionOverloading.txt
+
+    Function call are expressions. A call consits of a function name or function
+    expression followed by a parenthesized list of arguments.
+
+    #block spec/functionCalls.txt
+
+    The compiler checks that the number and types of argument match a function's
+    parameter list. At runtime, the expressions in each argument slot are
+    evaluated and their values are assigned to the corresponding parameters in
+    the function. Then the fuction body is executed, and the resulting value is
+    used as the value of the call expression.
 
 Lambas:
     A lambda is a function without a name. A binding's type can be function
