@@ -1,0 +1,87 @@
+var a i32 = 10;
+var b i32 = 3;
+
+# arithmetic
+var sum = a + b;
+var difference = a - b;
+var product = a * b;
+var quotient = a / b;   # floor      division (round towards infinity)
+var truncated = a // b; # truncating division (round towards 0)
+var remainder = a % b;  # remainder  division (get the remainder of the division)
+
+# bitwise
+var left = a << 1;
+var right = a >> 1;
+var and = a & b;
+var or = a | b;
+var xor = a ^ b;
+
+# boolean
+var both bool = true && false;
+var either bool = true || false;
+
+# assignment
+a += 1;
+a -= 1;
+a *= 2;
+a /= 2;
+a %= 3;
+a //= 2;
+
+a <<= 1;
+a >>= 1;
+a &= 7;
+a |= 1;
+a ^= 3;
+#comment
+var x i32 = i32.MAX;
+
+# An unhandled overflow causes a panic.
+x = x + 1;
+
+# Propagate the overflow error to the caller.
+x = try x + 1;
+
+# Handle the overflow locally with a default value.
+x = x + 1 catch 0;
+
+# Handle the error with a block.
+x = x + 1 catch e {
+    println("Arithmetic error: {e}");
+    yield 0;
+}
+
+# The catch block can itself produce an arbitrary expression.
+var result = x * 2 catch -1;
+#comment
+var y i32 = i32.MAX;
+
+# Saturating arithmetic.
+y = y +| 1;  # i32.MAX
+y = y -| 1;  # i32.MAX - 1
+
+# Wrapping arithmetic.
+y = i32.MAX +% 1; # i32.MIN
+y = i32.MIN -% 1; # i32.MAX
+
+# Saturating assignment.
+y = i32.MAX;
+y +|= 1; # i32.MAX
+
+# Wrapping assignment.
+y = i32.MAX;
+y +%= 1; # i32.MIN
+
+# Saturating bit shifts.
+# Bit shifts have no wrapping variant.
+y = i32.MAX;
+y = y <<| 1;
+y = i32.MIN;
+y = y >>| 1;
+
+# Wrapping assignment.
+y = i32.MAX;
+y = y <<|= 1;
+y = i32.MIN;
+y = y >>|= 1;
+
