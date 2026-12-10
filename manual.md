@@ -1,6 +1,5 @@
 # Embrial Language Specification
 
-<!-- TOC -->
 ## Table of Contents
 
 - [Embrial Language Specification](#embrial-language-specification)
