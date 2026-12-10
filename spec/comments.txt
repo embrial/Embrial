@@ -1,8 +1,13 @@
 # this is a comment
 #comment
 # this is a 
-    #    comment
+    #    block comment
 
-# this is a comment
+# this is another
+# block comment
 #comment
-# comment with\na newline
+this is a
+block comment
+
+this is another
+block comment

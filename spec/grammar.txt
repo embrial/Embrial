@@ -1,0 +1,394 @@
+START > statements EOF;
+statements > statement statements | EPSILON;
+
+block > '{' blockStatements '}';
+blockStatements > EPSILON
+                | blockStatement blockStatements
+                ;
+
+path > "~" absPathOpt asOpt
+     | pathChain asOpt
+     ;
+
+absPathOpt > EPSILON
+           | "/" pathChain
+           ;
+
+pathChain > ID pathTail
+          | ".." "/" pathChain
+          ;
+
+pathTail > EPSILON
+         | "/" pathChain
+         | "/" pathGroup
+         | "." moduleGroup
+         ;
+
+pathGroup > "*"
+          | "{" paths "}"
+          ;
+
+moduleGroup > ID moduleGroupTail;
+
+moduleGroupTail > EPSILON
+                | "." moduleGroup
+                | "." "{" modules "}"
+                | "." "*"
+                ;
+statement > exposeOpt statement1;
+exposeOpt > EPSILON | "expose";
+statement1 > bindingDeclaration ';'
+          | assignmentStatement ';'
+          | functionDeclaration
+          | structDeclaration
+          | enumDeclaration
+          | moduleDeclaration
+          | interfaceDeclaration
+          | "import" path ';'
+          ;
+          
+blockStatement > statement
+               | jumpType expressionOpt ';'
+               | "throw" expression ';'
+               | functionExpression
+               | ifStatement
+               | loopStatement
+               | matchExpression
+               ;
+jumpType > "break" | "yield" | "return";
+expressionOpt > EPSILON | expression;
+
+genericsOpt > '<' genericsList '>' | EPSILON;
+genericsList > type genericsListOpt;
+genericsListOpt > EPSILON | ',' genericsList;
+
+fromLifetime > "from" nameList;
+nameList > ID nameListOpt;
+nameListOpt > EPSILON | ',' nameList;
+
+typeOpt > type | EPSILON;
+modifiableType > ID genericsOpt
+               | "struct" itemBody
+               | "enum" itemBody;
+pureType > modifiersOpt modifiableType
+         | lambdaSignature;
+lambdaSignature > "fn" genericsOpt anonymousParameters type fromLifetime;
+type > pureType errorType;
+modifiersOpt > typeModifier modifiersOpt | EPSILON;
+typeModifier > '?'
+             | '@' | '*' | '~'
+             | '[' intLiteralOpt ']'
+             | '[@]', '[*]', '[~]'
+             ;
+errorType > EPSILON | '!' pureType;
+
+parameters > '(' parametersOpt ')';
+parametersOpt > EPSILON | parameterList;
+parameterList > parameter parameterListOpt;
+parameterListOpt > EPSILON | ',' parameterList;
+bindingDeclaration > mutability ID typeOpt '=' expression;
+mutability > "var" | "const";
+parameter > ID type;
+
+anonymousParameters > '(' anonymousParametersOpt ')';
+anonymousParametersOpt > EPSILON | anonymousParameterList;
+anonymousParameterList > anonymousParameter anonymousParameterListOpt;
+anonymousParameterListOpt > EPSILON | ',' anonymousParameterList;
+anonymousParameter > ID_opt type;
+    ID_opt > ID | EPSILON;
+
+assignmentStatement > lValue '=' expression;
+functionDeclaration > "fn" ID genericsOpt parameters type fromLifetime functionBody;
+functionBody > block
+             | ':' expression ';'
+
+structDeclaration > "struct" ID genericsOpt itemBody;
+enumDeclaration > "enum" ID genericsOpt itemBody;
+    itemBody > '{' itemDefinitionListOpt '}';
+    itemDefinitionListOpt > EPSILON | itemDefinitionList;
+    itemDefinitionList > exposeOpt ID typeOpt ';' itemDefinitionListOpt;
+
+moduleDeclaration > "module" ID genericsOpt '{' statements '}'
+interfaceDeclaration > "interface" ID genericsOpt '{' functionDeclarations '}'
+    functionDeclarations > EPSILON
+                         | functionDeclaration functionDeclarations
+                         ;
+
+expression > ifExpression
+           | matchExpression
+           | loopExpression
+           | valueExpression
+           ;
+valueExpression > logicalOrExpression;
+
+logicalOrExpression > logicalAndExpression logicalOrTail;
+logicalOrTail > '||' logicalAndExpression logicalOrTail | EPSILON;
+
+logicalAndExpression > bitwiseOrExpression logicalAndTail;
+logicalAndTail > '&&' bitwiseOrExpression logicalAndTail | EPSILON;
+
+bitwiseOrExpression > bitwiseXorExpression bitwiseOrTail;
+bitwiseOrTail > '|' bitwiseXorExpression bitwiseOrTail | EPSILON;
+
+bitwiseXorExpression > bitwiseAndExpression bitwiseXorTail;
+bitwiseXorTail > '^' bitwiseAndExpression bitwiseXorTail | EPSILON;
+
+bitwiseAndExpression > equalityExpression bitwiseAndTail;
+bitwiseAndTail > '&' equalityExpression bitwiseAndTail | EPSILON;
+
+equalityExpression > relationalExpression equalityTail;
+equalityTail > equalityOperator relationalExpression equalityTail | EPSILON;
+equalityOperator > "==" | "!=";
+
+relationalExpression > shiftExpression relationalTail;
+relationalTail > comparisonOperator shiftExpression relationalTail | EPSILON;
+comparisonOperator > '<' | '<=' | '>' | '>=';
+
+shiftExpression > additiveExpression shiftTail;
+shiftTail > shiftOperator additiveExpression shiftTail | EPSILON;
+shiftOperator > '<<' | '<<|' | '>>' | '>>|';
+
+additiveExpression > multiplicativeExpression additiveTail;
+additiveTail > addOrSubOperator multiplicativeExpression additiveTail | EPSILON;
+addOrSubOperator > '+' | '+%' | '+|'
+                 | '-' | '-%' | '-|'
+                 ;
+
+multiplicativeExpression > unaryExpression multiplicativeTail;
+multiplicativeTail > mulOrDivOperator unaryExpression multiplicativeTail | EPSILON;
+mulOrDivOperator > '*' | '*%' | '*|'
+                 | '/' # truncating division
+                 | '//' # floor division
+                 | '%' # module division
+                 ;
+
+unaryExpression > unaryOperator unaryExpression
+                | "try" postfixExpression
+                | postfixExpression
+                ;
+unaryOperator > '&'
+              | '$'
+              | '~'
+              | '!'
+              | '++'
+              | '--'
+              ;
+postfixExpression > primaryExpression postfixTail;
+postfixTail > postfixOperator postfixTail
+            | "orelse" primaryExpression
+            | "catch" primaryExpression
+            | '.' functionCall
+            | EPSILON
+            ;            
+postfixOperator > '++' | '--'
+                | postfixLValue;
+
+itterableExpression > lValue | stringLiteral | arrayLiteral;
+primaryExpression > ID
+                  | stringLiteral
+                  | arrayLiteral
+                  | numericLiteral
+                  | ID '(' argumentsOpt ')'
+                  | lambdaSignature block
+                  | block
+                  | '(' expression ')'
+                  ;
+
+functionExpression > '(' expression ')' '.' functionCall
+                   | functionCall
+                   ;
+functionCall > ID '(' argumentsOpt ')' functionTailOpt;
+functionTailOpt > EPSILON | functionTail;
+functionTail >  postfixLValueOpt '.' functionCall;
+
+functionPrimary > ID '(' argumentsOpt ')'
+                | stringLiteral
+                | numericLiteral
+                | arrayLiteral
+                ;
+postfixOperator > '++' | '--'
+                | postfixLValue;
+argumentsOpt > EPSILON | argumentList;
+argumentList > expression argumentListOpt;
+argumentListOpt > EPSILON | ',' argumentList;
+
+lValue > ID postfixLValueOpt;
+postfixLValueOpt > postfixLValue postfixLValueOpt
+                 | EPSILON;
+postfixLValue > '[' rangeExpression ']'
+              | '.' ID
+              | '.*' ID
+              | '.?' ID
+              | '.*'
+              | '.?'
+              ;
+
+rangeExpression > rangeBound toBoundOpt
+               | rangeOperator rangeBound rangeStepOpt
+               ;
+toBoundOpt > EPSILON | rangeOperator rangeBoundOpt rangeStepOpt;
+
+rangeOperator > '..' | '..=';
+rangeBound > intLiteral | '(' expression ')';
+rangeBoundOpt > rangeBound | EPSILON;
+rangeStepOpt > EPSILON | "by" intLiteral;
+
+ifCondition > "if" valueExpression capture;
+ifStatement > ifCondition block stmt_elseTail
+            | ifCondition ':' expression stmt_elseTail2
+            ;
+elseStatementOpt > EPSILON | elseStatement;
+elseStatement > "else" block
+              | "else" ':' expression ';'
+stmt_elseTail > EPSILON
+              | elseStatement
+              ;
+stmt_elseTail2 > ';' '\n' elseStatementOpt
+              | elseStatement
+              ! '\n' # A newline cannot occur in this position
+              ;
+
+capture > EPSILON | '|' ID '|';
+
+loopSignature > loopsHead continuationOpt;
+secondCaptureOpt > EPSILON | ',' ID;
+loopsHead > "loop"
+          | "for" itterableExpression forCapture
+          | "while" valueExpression capture;
+forCapture > EPSILON | '|' ID secondCaptureOpt '|';
+continuationOpt > EPSILON | ',' valueExpression;
+
+loopStatement > loopSignature block stmt_elseTail
+            | loopSignature ':' expression stmt_elseTail2
+            ;
+
+ifExpression > matchedIf
+             | openIf
+             ;
+matchedIf > ifCondition ':' matchedExpr "else" ':' matchedExpr
+          | ifCondition ':' matchedExpr "else" block
+          | ifCondition block "else" ':' matchedExpr
+          | ifCondition block "else" block
+          ;
+openIf > ifCondition ':' expression
+       | ifCondition block
+       | ifCondition ':' matchedExpr "else" ':' openIf
+       | ifCondition block "else" ':' openIf
+       ;
+
+loopExpression > matchedLoop
+             | openLoop
+             ;
+matchedLoop > loopSignature ':' matchedExpr "else" ':' matchedExpr
+          | loopSignature ':' matchedExpr "else" block
+          | loopSignature block "else" ':' matchedExpr
+          | loopSignature block "else" block
+          ;
+openLoop > loopSignature ':' expression
+       | loopSignature block
+       | loopSignature ':' matchedExpr "else" ':' openLoop
+       | loopSignature block "else" ':' openLoop
+       ;
+
+matchedExpr > matchedIf
+            | matchedLoop
+            | matchExpression
+            | valueExpression
+            | block 
+            ;
+
+matchExpression > "match" valueExpression '{' matchCasesOpt '}';
+matchCasesOpt > EPSILON | matchCaseList;
+matchCaseList > matchKey matchValue matchCaseListOpt;
+matchCaseListOpt > EPSILON | ',' matchCaseList;
+matchValue > ':' expression
+           | block
+           ;
+matchKey > numericLiteral
+         | stringLiteral
+         | arrayPattern
+         | ID_opt type
+         | '_'
+         ;
+arrayPattern > rangeExpression
+             | '[' arrayPatternElementsOpt ']'
+             ;
+arrayPatternElementsOpt > EPSILON | arrayPatternElementList;
+arrayPatternElementList > arrayPatternElement arrayPatternElementListOpt;
+                        | '..' capture
+                        | rangeOperator relOpt intLiteral capture arrayPatternElementListOpt
+                        ;
+relOpt > '+' | EPSILON;
+
+arrayPatternElementListOpt > EPSILON | ',' arrayPatternElementList;
+arrayPatternElement > numericLiteral
+                    | stringLiteral
+                    | arrayPattern
+                    | ID
+                    | '_'
+                    ;
+
+numericLiteral > decimalLit | binaryLit | octalLit | hexLit;
+
+underscoreOpt > '_' | EPSILON;
+B > 'b' | 'B';
+O > 'o' | 'O';
+oneToNine > '1' | '2' | '3' | ... | '9';
+binaryDigit > '0' | '1';
+octalDigit > '0' | '1' | '2' | ... | '7';
+hexDigit > NUM | 'a' | 'b' | 'c' | ... | 'f' | 'A' | 'B' | 'C' | ... | 'F';
+
+underscoreOptAndDecimalDigits > '_' decimalDigits | decimalDigits;
+
+decimalLit > '0' | oneToNine underscoreOptAndDecimalDigits;
+binaryLit > '0' B binaryDigit underscoreOpt binaryDigits;
+octalLit > '0' O underscoreOpt octalDigits;
+hexLit > '0' X  underscoreOpt hexDigits;
+
+decimalDigits > NUM decimalDigitsOpt;
+binaryDigits > binaryDigit underscoreOpt binaryDigitsOpt;
+octalDigits > octalDigit underscoreOpt octalDigitsOpt;
+hexDigits > hexDigit underscoreOpt hexDigitsOpt;
+
+decimalDigitsOpt > decimalDigits | EPSILON;
+binaryDigitsOpt > binaryDigits | EPSILON;
+octalDigitsOpt > octalDigits | EPSILON;
+hexDigitsOpt > hexDigits | EPSILON;
+#comment
+floatLit > decimalFloatLit | hexFloatLit;
+
+decimalFloatLit > decimalDigits dotDecimalDigitsOpt decimalExponentOpt
+| decimalDigits decimalExponent
+| '.' decimalDigits decimalExponentOpt
+;
+dotDecimalDigitsOpt > '.' decimalDigits | EPSILON;
+decimalExponentOpt > decimalExponent | EPSILON;
+decimalExponent > E PLUS_OR_MINUS decimalDigits;
+E > 'e' | 'E';
+PLUS_OR_MINUS > '+' | '-';
+
+hexFloatLit > '0' X hexMantissa hexExponent;
+hexMantissa > underscoreOpt hexDigits dotHexDigitsOpt
+| '.' hexDigits
+;
+dotHexDigitsOpt > '.' hexDigits | EPSILON;
+hexExponent > P PLUS_OR_MINUS decimalDigits;
+P > 'p' | 'P';
+
+arrayLiteral > '[' arrayLiteralElements']'
+             | '[' expression ';' intLiteral ']'
+             ;
+arrayLiteralElements > EPSILON | arrayLiteralElementList;
+arrayLiteralElementList > expression arrayLiteralElementListOpt;
+arrayLiteralElementListOpt > EPSILON | ',' arrayLiteralElementList;
+
+stringLiteral > '"' charachters stringLiteralTail '"';
+charachters > STR_VALID_CHRS charachters | EPSILON; # characher including ones
+    # that are the results of escape sequences, excluding '\' charachters and
+    # the closing '"'.
+stringLiteralTail > EPSILON | '\\' stringLiteralTailOpt
+                 | '\' block 
+                 | '\' ESCAPE_SEQUENCE 
+                 ;
+stringLiteralTailOpt > charachters stringLiteralTail
+                     | stringLiteralTail;
