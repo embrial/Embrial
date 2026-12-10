@@ -1,9 +1,9 @@
 const std = @import("std");
 
 pub fn main(init: std.process.Init) !void {
-    recalculateSpec(init.io, "spec/format.txt") catch |e| switch (e) {
+    recalculateSpec(init.io, "spec/format.md") catch |e| switch (e) {
         error.FileNotFound => {
-            std.debug.print("Warning: spec/format.txt not found: {}\n", .{e});
+            std.debug.print("Warning: spec/format.md not found: {}\n", .{e});
         },
         else => return e,
     };
@@ -163,7 +163,7 @@ fn recalculateSpec(io: std.Io, directory: []const u8) !void {
     try specReader.seekTo(0);
     reader = &specReader.interface;
 
-    const manual = try cwd.createFile(io, "manual.txt", .{});
+    const manual = try cwd.createFile(io, "manual.md", .{});
     defer manual.close(io);
 
     var manualFileWriterIdk = manual.writer(io, &.{});
@@ -180,6 +180,7 @@ fn recalculateSpec(io: std.Io, directory: []const u8) !void {
     var sourceBuffer: [1024]u8 = undefined;
     var sourceFileReader: std.Io.File.Reader = undefined;
     var sourceReader: *std.Io.Reader = undefined;
+    var filepath: []const u8 = "";
 
     defer if (sourceFile) |f| f.close(io);
 
@@ -257,6 +258,9 @@ fn recalculateSpec(io: std.Io, directory: []const u8) !void {
                     padding = ((width / 4) + 1) * 4 + directive.indent;
 
                     try manualFileWriter.print("    {s}:\n", .{directive.filepath});
+                    filepath = directive.filepath;
+                } else {
+                    try manualFileWriter.print("    {s}:\n", .{filepath});
                 }
                 while (sourceReader.takeDelimiter('\n')) |maybeSourceLine| {
                     const sourceLine = maybeSourceLine orelse break;
