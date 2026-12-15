@@ -1,0 +1,9 @@
+var values []i32 = [10, 20, 30];
+#comment
+var zeros []i32 = [0; 10];
+#comment
+var evens []i32 = [0..10 by 2];
+#comment
+var first i32 = values[0];
+var everyOther = values[0..10 by 2];
+var middle = values[2..=4];

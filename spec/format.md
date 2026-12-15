@@ -192,37 +192,124 @@ compiler performs the same search and finds that x was already defined on line
 
     #block
 
-## Expressions
-#keyword try
-#keyword catch
+## Arrays
+#keyword by
 
-Embrial has the same operators as c like languages including boolean operators
-`||` or `&&`, arithmetic operators `+`,`-`,`*`,`/`, and `%`, and bitwise
-operators `<<`, `>>`,`|`,`&`, `^`, as well as their assigning variants `+=`,
-`-=`, `*=`, `/=`, `<<=`, `>>=`, `|=`, `&=`, `^=`. In addition to these operators
-Embrial adds the `//` and `//=` operators for truncating division, and its
-assigning variant. The reason why Embrial uses `#` for comments instead of `//`
-like other c like languages is to reserve it for the truncating division
-operator.
+An array is an ordered sequence of elements of the same type. Its length is
+fixed when it is created. Write `[N]T` for an array of `N` elements of type
+`T`. If the length is omitted, as in `[]T`, it is inferred from the
+initializer.
 
-    #block spec/expressions.txt
+An array literal can list its elements directly:
 
-If an operation causes an overflow it produces and overflow error. If not
-handled it will cause a panic which will unwind the entire stack and exit the
-program. If instead an error should be propagated to the caller prefix the
-expression with the `try` keyword. Alternatively if is preferable to provide a
-default postfix the expression with the `catch` keyword.
+    #block spec/arrays.txt
+
+The repeated form `[source; count]` initializes an array with `count` elements
+with the value/values specified in the source. A source for instance could be an
+iterator that is guaranteed to produce `count` values, or a value like 0 to
+initialize each element to zero. 
 
     #block
 
-Alternatively for operators that can cause overflows you can use the saturating
-or wrapping variant. Division can never cause overflows so it does not have a
-saturating or wrapping variant. Bit shifts can overflow, but they cannot wrap so
-they do not have a wrapping variant. To specify that the overflow behavior is
-to saturate (stop at the max or min value) append a `|` to the operator. To
-specify that the overflow behavior is to wrap append a `%` to the operator. For
-the assigning variant of a overflow specified operator the overflow behavior
-specifier precedes the equal sign `=`.
+A range expression can also initialize an array. The exclusive range
+`start..end` includes `start` and excludes `end`, while the inclusive range
+`start..=end` includes both bounds. Add `by stride` to specify the step.
+
+    #block
+
+This initializes the array `evens` with the values `0, 2, 4, 6, 8`.
+
+Array indexing starts at zero. Use `array[index]` to access one element. A range
+expression can be used to select a region of numbers from another array. In the
+code bellow it simply copies the values from the specified indices into a
+source array. This is later combined with slices to borrow parts of arrays.
+
+    #block
+
+## Expressions
+#keyword try
+#keyword catch
+#keyword yield
+
+An expression is a combination of operators and operands used to perform
+calculations. Operands include literals, function calls, bindings and the like. 
+Embrial uses mostly familiar C like operators:
+
+- Arithmetic: `+`, `-`, `*`, `/`, `%`
+- Assigning arithmetic: `+=`, `-=`, `*=`, `/=`, `%=`
+- Bitwise: `<<`, `>>`, `&`, `|`, `^`
+- Logical: `&&`, `||`
+- Equality and comparison: `==`, `!=`, `<`, `<=`, `>`, `>=`
+- Assignment: `=`
+
+Embrial additionally supports floor division using the `//` since unlike C-like
+languages Embrial comments begin with `#`. When performing division on a
+negative number like `-1 / 2` it evaluates to `-0.5`, integer division using the
+regular `/` operator will round towards zero (truncation) yielding `0` as the
+result. Floor division on the other hand will round towards negative infinity
+yielding the value `-1`.
+
+    #block spec/expressions.txt
+
+Operator precedence, from highest to lowest, is:
+
+1. Primary expressions, calls, member access, and postfix operators
+2. Unary operators
+3. Multiplication, division, remainder
+4. Addition and subtraction
+5. Shifts
+6. Bitwise AND
+7. Bitwise XOR
+8. Bitwise OR
+9. Equality
+10. Relational comparison
+11. Logical AND
+12. Logical OR
+13. Assignment
+
+Parentheses may explicitly control grouping. Operators at the same precedence
+level associate from left to right, except assignment operators, which
+associate from right to left.
+
+`&&` and `||` use short-circuit evaluation: their right operand is evaluated
+only when required. 
+
+Arithmetic results must fit the binding or expression's type. An operation
+that exceeds that type's representable range produces an overflow error.
+
+By default, an unhandled overflow causes a panic that unwinds the call stack
+and terminates the program. 
+
+    #block
+
+Prefix an expression with `try` to propagate a thrown error to the caller.
+
+    #block
+
+Append `catch` to handle the error locally.
+
+    #block
+
+A catch block may bind the error, execute some relevant error handling code,
+propagate the error further, or specify a default value. A `yield` statement can
+be used as follows to yield a value as the result of evaluating a block.
+
+    #block
+
+An error resulting can either not be handled, causing a panic should one occur,
+be handled using the `try` keyword in prefix to the expression, or be handle
+using the `catch` keyword in postfix. Both `try` and `catch` cannot be used on a
+single expression at the same time.
+
+For operations that can overflow, Embrial provides saturating and wrapping
+variants:
+
+- Append `|` for saturation at the type's minimum or maximum value.
+- Append `%` for wrapping arithmetic.
+- For assigning variants, place the variant before `=`.
+
+Division never overflows and therefore has no saturating or wrapping variant.
+Bit shifts can saturate but do not wrap.
 
     #block
 
@@ -324,7 +411,7 @@ signature.
 ## Allocators
 ## Lifetimes
     
-Reference types:
+## Reference types
 
 Traditional pointer types have too many responsibilities. A pointer may own an
 allocation, borrow an object, permit mutation, permit reads, represent the
@@ -401,7 +488,6 @@ operator '$' in prefix before the binding's name `$x`.
 
     #block spec/immutableReferences.txt
 
-## Arrays
 ## Slices
 ## Expose
 ## Import

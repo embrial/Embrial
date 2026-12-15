@@ -1,5 +1,6 @@
 # Embrial Language Specification
 
+<!-- TOC -->
 ## Table of Contents
 
 - [Embrial Language Specification](#embrial-language-specification)
@@ -16,6 +17,7 @@
   - [Floating point literals](#floating-point-literals)
   - [Bindings](#bindings)
   - [Scopes and blocks](#scopes-and-blocks)
+  - [Arrays](#arrays)
   - [Expressions](#expressions)
   - [Control flow](#control-flow)
   - [Optionals](#optionals)
@@ -32,11 +34,11 @@
   - [Error handling](#error-handling)
   - [Allocators](#allocators)
   - [Lifetimes](#lifetimes)
+  - [Reference types](#reference-types)
   - [Owning types](#owning-types)
   - [Non owning types](#non-owning-types)
     - [Mutable references](#mutable-references)
     - [Immutable references](#immutable-references)
-  - [Arrays](#arrays)
   - [Slices](#slices)
   - [Expose](#expose)
   - [Import](#import)
@@ -130,8 +132,10 @@ Resulting text:
 
 ## Keywords:
 
-    catch  return
-    fn     try   
+    by     return
+    catch  try   
+    fn     yield 
+
 ## Operators and punctuation:
 
     Basic  Wrapping  Saturating  Assigning  Wrapping   Saturating
@@ -317,124 +321,146 @@ compiler performs the same search and finds that x was already defined on line
        8 |      println(x); # prints 2
        9 |  } # scope ended
 
+## Arrays
+
+An array is an ordered sequence of elements of the same type. Its length is
+fixed when it is created. Write `[N]T` for an array of `N` elements of type
+`T`. If the length is omitted, as in `[]T`, it is inferred from the
+initializer.
+
+An array literal can list its elements directly:
+
+    spec/arrays.txt:
+       1 |  var values []i32 = [10, 20, 30];
+
+The repeated form `[source; count]` initializes an array with `count` elements
+with the value/values specified in the source. A source for instance could be an
+iterator that is guaranteed to produce `count` values, or a value like 0 to
+initialize each element to zero. 
+
+    spec/arrays.txt:
+       2 |  var zeros []i32 = [0; 10];
+
+A range expression can also initialize an array. The exclusive range
+`start..end` includes `start` and excludes `end`, while the inclusive range
+`start..=end` includes both bounds. Add `by stride` to specify the step.
+
+    spec/arrays.txt:
+       3 |  var evens []i32 = [0..10 by 2];
+
+This initializes the array `evens` with the values `0, 2, 4, 6, 8`.
+
+Array indexing starts at zero. Use `array[index]` to access one element. A range
+expression can be used to select a region of numbers from another array. In the
+code bellow it simply copies the values from the specified indices into a
+source array. This is later combined with slices to borrow parts of arrays.
+
+    spec/arrays.txt:
+       4 |  var first i32 = values[0];
+       5 |  var everyOther = values[0..10 by 2];
+       6 |  var middle = values[2..=4];
+
 ## Expressions
 
-Embrial has the same operators as c like languages including boolean operators
-`||` or `&&`, arithmetic operators `+`,`-`,`*`,`/`, and `%`, and bitwise
-operators `<<`, `>>`,`|`,`&`, `^`, as well as their assigning variants `+=`,
-`-=`, `*=`, `/=`, `<<=`, `>>=`, `|=`, `&=`, `^=`. In addition to these operators
-Embrial adds the `//` and `//=` operators for truncating division, and its
-assigning variant. The reason why Embrial uses `#` for comments instead of `//`
-like other c like languages is to reserve it for the truncating division
-operator.
+An expression is a combination of operators and operands used to perform
+calculations. Operands include literals, function calls, bindings and the like. 
+Embrial uses mostly familiar C like operators:
+
+- Arithmetic: `+`, `-`, `*`, `/`, `%`
+- Assigning arithmetic: `+=`, `-=`, `*=`, `/=`, `%=`
+- Bitwise: `<<`, `>>`, `&`, `|`, `^`
+- Logical: `&&`, `||`
+- Equality and comparison: `==`, `!=`, `<`, `<=`, `>`, `>=`
+- Assignment: `=`
+
+Embrial additionally supports floor division using the `//` since unlike C-like
+languages Embrial comments begin with `#`. When performing division on a
+negative number like `-1 / 2` it evaluates to `-0.5`, integer division using the
+regular `/` operator will round towards zero (truncation) yielding `0` as the
+result. Floor division on the other hand will round towards negative infinity
+yielding the value `-1`.
 
     spec/expressions.txt:
-       1 |  var a i32 = 10;
-       2 |  var b i32 = 3;
-       3 |  
-       4 |  # arithmetic
-       5 |  var sum = a + b;
-       6 |  var difference = a - b;
-       7 |  var product = a * b;
-       8 |  var quotient = a / b;   # floor      division (round towards 
-            infinity)
-       9 |  var truncated = a // b; # truncating division (round towards 0)
-      10 |  var remainder = a % b;  # remainder  division (get the remainder of 
-            the division)
-      11 |  
-      12 |  # bitwise
-      13 |  var left = a << 1;
-      14 |  var right = a >> 1;
-      15 |  var and = a & b;
-      16 |  var or = a | b;
-      17 |  var xor = a ^ b;
+       1 |  var x i32;
+       2 |  x = 1 / 2;   # 0
+       3 |  x = -1 / 2;  # 0
+       4 |  x = 1 // 2;  # 0
+       5 |  x = -1 // 2; # -1
+
+Operator precedence, from highest to lowest, is:
+
+1. Primary expressions, calls, member access, and postfix operators
+2. Unary operators
+3. Multiplication, division, remainder
+4. Addition and subtraction
+5. Shifts
+6. Bitwise AND
+7. Bitwise XOR
+8. Bitwise OR
+9. Equality
+10. Relational comparison
+11. Logical AND
+12. Logical OR
+13. Assignment
+
+Parentheses may explicitly control grouping. Operators at the same precedence
+level associate from left to right, except assignment operators, which
+associate from right to left.
+
+`&&` and `||` use short-circuit evaluation: their right operand is evaluated
+only when required. 
+
+Arithmetic results must fit the binding or expression's type. An operation
+that exceeds that type's representable range produces an overflow error.
+
+By default, an unhandled overflow causes a panic that unwinds the call stack
+and terminates the program. 
+
+    spec/expressions.txt:
+       6 |  var x i32;
+       7 |  x = i32.MAX + 1;
+
+Prefix an expression with `try` to propagate a thrown error to the caller.
+
+    spec/expressions.txt:
+       8 |  x = try i32.MAX + 1;
+
+Append `catch` to handle the error locally.
+
+    spec/expressions.txt:
+       9 |  x = i32.MAX + 1 catch 0;
+
+A catch block may bind the error, execute some relevant error handling code,
+propagate the error further, or specify a default value. A `yield` statement can
+be used as follows to yield a value as the result of evaluating a block.
+
+    spec/expressions.txt:
+      10 |  x = i32.MAX + 1 catch e {
+      11 |      println("Arithmetic error: {e}");
+      12 |      yield 0;
+      13 |  }
+
+An error resulting can either not be handled, causing a panic should one occur,
+be handled using the `try` keyword in prefix to the expression, or be handle
+using the `catch` keyword in postfix. Both `try` and `catch` cannot be used on a
+single expression at the same time.
+
+For operations that can overflow, Embrial provides saturating and wrapping
+variants:
+
+- Append `|` for saturation at the type's minimum or maximum value.
+- Append `%` for wrapping arithmetic.
+- For assigning variants, place the variant before `=`.
+
+Division never overflows and therefore has no saturating or wrapping variant.
+Bit shifts can saturate but do not wrap.
+
+    spec/expressions.txt:
+      14 |  y = y +| 1;  # i32.MAX
+      15 |  y = i32.MAX +% 1; # i32.MIN
+      16 |  y = i32.MAX;
+      17 |  y +|= 1; # i32.MAX
       18 |  
-      19 |  # boolean
-      20 |  var both bool = true && false;
-      21 |  var either bool = true || false;
-      22 |  
-      23 |  # assignment
-      24 |  a += 1;
-      25 |  a -= 1;
-      26 |  a *= 2;
-      27 |  a /= 2;
-      28 |  a %= 3;
-      29 |  a //= 2;
-      30 |  
-      31 |  a <<= 1;
-      32 |  a >>= 1;
-      33 |  a &= 7;
-      34 |  a |= 1;
-      35 |  a ^= 3;
-
-If an operation causes an overflow it produces and overflow error. If not
-handled it will cause a panic which will unwind the entire stack and exit the
-program. If instead an error should be propagated to the caller prefix the
-expression with the `try` keyword. Alternatively if is preferable to provide a
-default postfix the expression with the `catch` keyword.
-
-    spec/expressions.txt:
-      36 |  var x i32 = i32.MAX;
-      37 |  
-      38 |  # An unhandled overflow causes a panic.
-      39 |  x = x + 1;
-      40 |  
-      41 |  # Propagate the overflow error to the caller.
-      42 |  x = try x + 1;
-      43 |  
-      44 |  # Handle the overflow locally with a default value.
-      45 |  x = x + 1 catch 0;
-      46 |  
-      47 |  # Handle the error with a block.
-      48 |  x = x + 1 catch e {
-      49 |      println("Arithmetic error: {e}");
-      50 |      yield 0;
-      51 |  }
-      52 |  
-      53 |  # The catch block can itself produce an arbitrary expression.
-      54 |  var result = x * 2 catch -1;
-
-Alternatively for operators that can cause overflows you can use the saturating
-or wrapping variant. Division can never cause overflows so it does not have a
-saturating or wrapping variant. Bit shifts can overflow, but they cannot wrap so
-they do not have a wrapping variant. To specify that the overflow behavior is
-to saturate (stop at the max or min value) append a `|` to the operator. To
-specify that the overflow behavior is to wrap append a `%` to the operator. For
-the assigning variant of a overflow specified operator the overflow behavior
-specifier precedes the equal sign `=`.
-
-    spec/expressions.txt:
-      55 |  var y i32 = i32.MAX;
-      56 |  
-      57 |  # Saturating arithmetic.
-      58 |  y = y +| 1;  # i32.MAX
-      59 |  y = y -| 1;  # i32.MAX - 1
-      60 |  
-      61 |  # Wrapping arithmetic.
-      62 |  y = i32.MAX +% 1; # i32.MIN
-      63 |  y = i32.MIN -% 1; # i32.MAX
-      64 |  
-      65 |  # Saturating assignment.
-      66 |  y = i32.MAX;
-      67 |  y +|= 1; # i32.MAX
-      68 |  
-      69 |  # Wrapping assignment.
-      70 |  y = i32.MAX;
-      71 |  y +%= 1; # i32.MIN
-      72 |  
-      73 |  # Saturating bit shifts.
-      74 |  # Bit shifts have no wrapping variant.
-      75 |  y = i32.MAX;
-      76 |  y = y <<| 1;
-      77 |  y = i32.MIN;
-      78 |  y = y >>| 1;
-      79 |  
-      80 |  # Wrapping assignment.
-      81 |  y = i32.MAX;
-      82 |  y = y <<|= 1;
-      83 |  y = i32.MIN;
-      84 |  y = y >>|= 1;
-      85 |  
 
 ## Control flow
 
@@ -570,7 +596,7 @@ signature.
 ## Allocators
 ## Lifetimes
     
-Reference types:
+## Reference types
 
 Traditional pointer types have too many responsibilities. A pointer may own an
 allocation, borrow an object, permit mutation, permit reads, represent the
@@ -692,7 +718,6 @@ operator '$' in prefix before the binding's name `$x`.
       17 |  println(r2.*); # prints 0
       18 |  println(r3.*); # prints 0
 
-## Arrays
 ## Slices
 ## Expose
 ## Import
